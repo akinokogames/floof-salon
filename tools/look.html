@@ -1,0 +1,22 @@
+<!doctype html><style>body{margin:0;background:#888}canvas{display:block}</style><canvas id=c></canvas>
+<script type="module">
+import { Renderer } from '/src/gl.ts'; import { Dog, BREEDS, STYLES } from '/src/dog.ts'; import { DogView, paintArt } from '/src/draw.ts';
+const q=new URLSearchParams(location.search), W=innerWidth,H=innerHeight,c=document.getElementById('c');c.width=W;c.height=H;
+const r=new Renderer(c),art=paintArt(r),pics={};
+for(const n of ['room','table','leaf','burr','bow','shades','crown','bandana','bowtie','flowers','party','tophat','collar']){const i=new Image();i.src='/src/img/'+n+'.webp';await i.decode();pics[n]=r.texture(i);}
+const ids=(q.get('b')||Object.keys(BREEDS).join()).split(','),mode=(q.get('m')||'full').split(','),st=(q.get('s')||'').split(',').filter(Boolean);
+const items=ids.flatMap(b=>mode.flatMap(m=>(st.length?st:['']).map(s=>[b,m,s]))),cols=+q.get('cols')||Math.ceil(Math.sqrt(items.length*H/W*1.0*1.2)) ,rows=Math.ceil(items.length/cols);
+const s=Math.min(W/cols/860,H/rows/880);
+r.begin(0,0,0,0,1);
+items.forEach(([b,m,style],i)=>{
+ const d=new Dog(b,7+i,style||undefined,m=='dirty'?{mud:1,tangle:1}:{mud:0,tangle:0});
+ if(m=='done')d.perfect(); if(m=='wet'||m=='foam')for(let k=0;k<d.n;k++){d.dyn[k*4+3]=m=='wet'?1:0;d.foam[k]=m=='foam'&&d.washable[k]?1:0}
+ d.setPose({breathe:0,tilt:0,hx:0,hy:0,wag:0,earL:0,earR:0,lean:0}); d.step(.016,1,m=='mark'?.7:0);
+ const vx=(i%cols+.5)*W/cols,vy=(Math.floor(i/cols)+.5)*H/rows; r.flush();
+ r.view.set([2*s/W,-2*s/H,vx/W*2-1,1-vy/H*2-20*-2*s/H]);
+ if(items.length==1||q.get('t')){r.sprite(pics.room,0,170,2600,2079);r.sprite(pics.table,0,560,940,510);}
+ r.sprite(art.soft,0,425,620,90,{tint:[.2,.12,.08],alpha:.45});
+ new DogView(r,art,pics,d).draw({eyes:'open',mouth:q.get('mouth')||(i%2?'smile':'open'),lookX:0,lookY:0,blink:0,worry:0},(q.get('w')||'').split(',').filter(Boolean),1);
+});
+r.flush(); document.title='ready';
+</script>

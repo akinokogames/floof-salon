@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Floof Salon</title>
+<meta name="claude:search" content="A cozy dog grooming game where every hair is real. Soap, rinse, blow dry, brush, shave and dye fluffy dogs, then snap a photo for the album.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="loading"><h1>Floof<br>Salon</h1><p>Warming up the dryer</p></div>
+<div id="ui">
+  <div id="home" class="screen" hidden>
+    <header><h1>Floof<br>Salon</h1><div class="purse"><img alt="Coins" data-img="coin"><b data-coins></b></div></header>
+    <div class="foot">
+      <p id="tally"></p>
+      <div class="row"><button class="side" id="shopBtn">Shop</button><button class="big" id="nextBtn">Next dog</button><button class="side" id="albumBtn">Album</button></div>
+      <div class="row tiny"><button data-toggle="music"></button><button data-toggle="sfx"></button><a id="privacy" href="https://akinokogames.github.io/floof-salon/privacy.html" target="_blank" rel="noopener">Privacy</a></div>
+    </div>
+  </div>
+  <div id="ask" class="screen" hidden>
+    <article class="card">
+      <div class="who"><h2 id="askName"></h2><span id="askBreed"></span></div>
+      <blockquote id="askQuote"></blockquote>
+      <div class="want"><img id="askPic" alt="The look they want"><ul id="askList"></ul></div>
+      <p id="askQuirk"></p>
+      <button class="big" id="startBtn">Come on in</button>
+    </article>
+  </div>
+  <div id="work" class="screen" hidden>
+    <div class="top">
+      <div class="mood"><span id="dogName"></span><div class="bar" role="meter" aria-label="Mood"><i id="moodBar"></i></div></div>
+      <button id="treatBtn" aria-label="Give a treat"><img alt="" data-img="treat"><b id="treats"></b></button>
+      <button id="wishBtn" aria-label="Show the request"><img id="wishPic" alt=""></button>
+    </div>
+    <div class="bottom">
+      <div id="swatches" class="row" hidden></div>
+      <div id="tray"></div>
+    </div>
+  </div>
+  <div id="result" class="screen" hidden>
+    <div class="photos"><figure class="before"><img id="beforePic" alt="Before"><figcaption>Before</figcaption></figure><figure class="after"><img id="afterPic" alt="After"><figcaption id="afterName"></figcaption></figure></div>
+    <article class="card slim">
+      <div id="stars"></div><ul id="marks"></ul>
+      <p class="earn"><img alt="" data-img="coin"><b id="earned"></b></p>
+      <div class="row"><button class="side" id="homeBtn">Salon</button><button class="big" id="againBtn">Next dog</button></div>
+    </article>
+  </div>
+  <div id="shop" class="screen sheet" hidden><article class="card tall"><header><h2>Shop</h2><div class="purse"><img alt="Coins" data-img="coin"><b data-coins></b></div><button class="close" data-close aria-label="Close">✕</button></header><div id="goods"></div></article></div>
+  <div id="album" class="screen sheet" hidden><article class="card tall"><header><h2>Happy customers</h2><button class="close" data-close aria-label="Close">✕</button></header><div id="wall"></div></article></div>
+  <div id="toast" role="status"></div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

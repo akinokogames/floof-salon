@@ -1,0 +1,26 @@
+{
+  "name": "floof-salon",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174 --strictPort",
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "build:youtube": "tsc --noEmit && vite build --mode youtube",
+    "build:android": "tsc --noEmit && vite build --mode android && cap sync android",
+    "build:single": "tsc --noEmit && vite build --mode single"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource/bagel-fat-one": "^6.0.1"
+  }
+}

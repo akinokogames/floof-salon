@@ -1,0 +1,7 @@
+{
+  "appId": "com.akinokogames.floofsalon",
+  "appName": "Floof Salon",
+  "webDir": "dist-android",
+  "backgroundColor": "#a9c9a6",
+  "plugins": { "SystemBars": { "hidden": true, "initialViewportFitValueHint": "cover" } }
+}

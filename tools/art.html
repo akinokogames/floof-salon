@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><style>@import '/src/style.css';body{background:#a9c9a6}canvas{position:fixed;inset:0;display:block}h1{position:fixed;left:44px;top:120px;font-size:142px;-webkit-text-stroke-width:20px}</style>
+<canvas id="c"></canvas>
+<script type="module">
+// Draws the app icon and store graphics from the game's own dogs. Used by tools/make-art.mjs.
+import '@fontsource/bagel-fat-one/latin.css';
+import { Renderer } from '/src/gl.ts'; import { Dog } from '/src/dog.ts'; import { DogView, paintArt } from '/src/draw.ts';
+const kind = new URLSearchParams(location.search).get('kind'), W = innerWidth, H = innerHeight, c = document.getElementById('c'); c.width = W; c.height = H;
+const r = new Renderer(c), art = paintArt(r), pics = {};
+for (const n of ['room', 'table', 'leaf', 'burr', 'bow', 'bandana', 'flowers', 'crown', 'shades']) { const i = new Image(); i.src = `/src/img/${n}.webp`; await i.decode(); pics[n] = r.texture(i); }
+const dog = (breed, x, y, s, wear, o = {}) => {
+  const d = new Dog(breed, o.seed ?? 7, o.style, { mud: 0, tangle: 0 }); if (o.style) d.perfect(); if (o.dye) d.dyeZone(...o.dye);
+  if (o.foam) for (let k = 0; k < d.n; k++) if (d.washable[k] && o.foam(d.fixed[k * 8], d.fixed[k * 8 + 1], d.group[k])) d.foam[k] = 1;
+  d.setPose({ breathe: 0, tilt: o.tilt ?? 0, hx: 0, hy: 0, wag: 0, earL: 0, earR: 0, lean: 0 }); d.step(.016, 1, 0);
+  r.flush(); r.view.set([2 * s / W, -2 * s / H, x / W * 2 - 1, 1 - y / H * 2]);
+  if (o.shadow) r.sprite(art.soft, 0, 425, 620, 90, { tint: [.2, .12, .08], alpha: .45 });
+  new DogView(r, art, pics, d).draw({ eyes: 'open', mouth: o.mouth ?? 'open', lookX: 0, lookY: 0, blink: 0, worry: 0 }, wear, 1); r.flush();
+};
+const back = (x, y, s) => { r.flush(); r.view.set([2 * s / W, -2 * s / H, x / W * 2 - 1, 1 - y / H * 2]); };
+r.begin(0, 0, 0, 0, 1);
+if (kind !== 'feature') {
+  // The launcher crops the picture to about its middle two thirds, so the dog is smaller there.
+  const s = kind === 'icon' ? W / 560 : W / 800, x = W * .5, y = H * .5 + 168 * s;
+  back(x, y, s); r.sprite(art.disc, 0, -168, 4000, 4000, { tint: [.56, .75, .6] }); r.sprite(art.disc, 0, -168, 530, 530, { tint: [1, .95, .83] });
+  dog('pom', x, y, s, ['bow'], { tilt: -.06 });
+} else {
+  back(740, 330, .62); r.sprite(pics.room, 0, 60, 2600, 2079); r.sprite(pics.table, 0, 566, 1500, 620);
+  dog('poodle', 575, 345, .4, ['flowers'], { style: 'poodle', shadow: 1, tilt: .05, mouth: 'smile' });
+  dog('samoyed', 905, 345, .42, [], { shadow: 1, tilt: -.06, dye: ['tail', 'rose'] });
+  dog('pom', 742, 352, .5, ['bow'], { shadow: 1 });
+  const h = document.createElement('h1'); h.innerHTML = 'Floof<br>Salon'; document.body.append(h); await document.fonts.load('40px "Bagel Fat One"');
+}
+document.title = 'ready';
+</script>
