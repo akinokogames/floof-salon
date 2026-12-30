@@ -7,6 +7,16 @@ const youtube = {
   name: 'youtube-sdk',
   transformIndexHtml: () => [{ tag: 'script', attrs: { src: 'https://www.youtube.com/game_api/v1' }, injectTo: 'head-prepend' }],
 };
+// Icon and the picture shown when the link is sent in a chat. Website only.
+const SITE = 'https://akinokogames.github.io/floof-salon/';
+const share = {
+  name: 'share-preview',
+  transformIndexHtml: () => [
+    { tag: 'link', attrs: { rel: 'icon', href: './icon.png' } }, { tag: 'link', attrs: { rel: 'apple-touch-icon', href: './icon.png' } },
+    ...Object.entries({ 'og:type': 'website', 'og:url': SITE, 'og:title': 'Floof Salon', 'og:description': 'Wash, brush, shave and cuddle fluffy dogs. Every single hair is real!', 'og:image': SITE + 'preview.jpg' }).map(([property, content]) => ({ tag: 'meta', attrs: { property, content } })),
+    { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+  ],
+};
 const single = {
   name: 'single-file',
   enforce: 'post',
@@ -28,7 +38,7 @@ const single = {
 export default defineConfig(({ mode }) => ({
   publicDir: mode === 'production' ? 'public' : false, // web pages only, not inside the app or YouTube build
   base: './', // relative paths are required by YouTube Playables
-  plugins: mode === 'youtube' ? [youtube] : mode === 'single' ? [single] : [],
+  plugins: mode === 'youtube' ? [youtube] : mode === 'single' ? [single] : mode === 'production' ? [share] : [],
   build: {
     target: 'es2022',
     outDir: mode === 'production' ? 'dist' : `dist-${mode}`,

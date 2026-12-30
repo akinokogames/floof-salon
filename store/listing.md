@@ -32,8 +32,8 @@ MADE FOR SHORT BREAKS
 • Play upright or sideways
 
 **Category:** Game, Simulation. **Contact email:** akinokogames@gmail.com
-**Privacy policy:** https://akinokogames.github.io/floof-salon/privacy.html (not online yet)
-**Terms of service:** https://akinokogames.github.io/floof-salon/terms.html (not online yet)
+**Privacy policy:** https://akinokogames.github.io/floof-salon/privacy.html
+**Terms of service:** https://akinokogames.github.io/floof-salon/terms.html
 
 ## Form answers to check with the owner
 - Ads: no. Purchases: no. Login needed: no. Coins are earned by playing only.

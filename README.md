@@ -1,5 +1,7 @@
 # Floof Salon
 
+Play: https://akinokogames.github.io/floof-salon/
+
 A dog grooming game by Akinoko Games. Every hair is drawn and simulated, so it can be soaped, rinsed, dried, brushed, shaved and dyed. No game engine: TypeScript, a small WebGL2 renderer and HTML menus.
 
 | Command | Result |
