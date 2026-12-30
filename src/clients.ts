@@ -67,11 +67,12 @@ export function makeClient(index: number, own: { wear: WearId[]; dyes: DyeId[] }
   };
 }
 
-export type Work = { mood: number; slip: number; splash: number; seconds: number; dyeMatch: number; worn: WearId[] };
+export type Work = { mood: number; slip: number; splash: number; seconds: number; dyeMatch: number; worn: WearId[]; cuddled: boolean };
 export function grade(c: Client, w: Work) {
   const careful = w.slip < .08 && w.splash < 1.6, happy = w.mood >= 60;
   const wishes = [
     ...c.dye ? [{ text: `${cap(COLORS[c.dye.color].name)} ${ZONE_NAMES[c.dye.zone]}`, ok: w.dyeMatch >= .7 }] : [],
+    ...w.cuddled ? [{ text: 'Best cuddles ever', ok: true }] : [],
     ...c.wear ? [{ text: WEAR[c.wear].name, ok: w.worn.includes(c.wear) }] : [],
   ];
   const stars = 1 + Number(careful) + Number(happy);

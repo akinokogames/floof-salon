@@ -7,6 +7,7 @@ const SHEETS = {
   tools: [3, 2, 300, ['sponge', 'shower', 'dryer', 'brush', 'clipper', 'spray']],
   wear: [3, 3, 320, ['bow', 'shades', 'crown', 'bandana', 'bowtie', 'flowers', 'party', 'tophat', 'collar']],
   bits: [3, 2, 220, ['hand', 'treat', 'coin', 'leaf', 'burr', 'scissors']],
+  brush: [1, 1, 300, ['brush']], // replaces the hairbrush from the tools sheet
   table: [1, 1, 1400, ['table']],
 };
 for (const [sheet, [cols, rows, max, names]] of Object.entries(SHEETS)) {

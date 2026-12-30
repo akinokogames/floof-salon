@@ -57,6 +57,7 @@ export const ui = {
     $('askQuirk').textContent = c.quirk ? `${QUIRKS[c.quirk].name}: ${QUIRKS[c.quirk].tip}` : '';
   },
   tray(steps: Step[], pick: (s: Step | 'pet') => void) {
+    ui.cuddle(false); ui.leave();
     $('tray').replaceChildren(...(['pet', ...steps] as const).map(s => {
       const b = el('button', { title: STEP[s].label }, img(STEP[s].img), el('span', { className: 'ring' }, el('i')));
       b.dataset.tool = s; b.setAttribute('aria-label', STEP[s].label); b.addEventListener('click', () => pick(s)); return b;
@@ -68,6 +69,16 @@ export const ui = {
       b.setAttribute('aria-pressed', String(s === now)); b.classList.toggle('done', s !== 'pet' && done.has(s));
       b.classList.toggle('later', s !== 'pet' && s !== now && !done.has(s) && s !== next);
     }
+  },
+  /** Asks before a half-groomed dog is sent home. Without a name the question goes away. */
+  leave(name?: string) { $('leave').hidden = !name; if (name) $('leaveText').textContent = `Send ${name} home now?`; },
+  /** Cuddle time: hearts fill up and the photo waits until the player is ready. */
+  cuddle(on: boolean, love = 0) {
+    $('tray').hidden = on; $('cuddle').hidden = !on;
+    if (!on) return;
+    const box = $('love');
+    if (!box.children.length) box.innerHTML = Array.from({ length: 5 }, () => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C3 14.500 1.500 10.500 1.500 7.800 1.500 4.600 4 2.500 6.800 2.500c2.200 0 4.200 1.200 5.200 3.300 1-2.100 3-3.300 5.200-3.300 2.800 0 5.300 2.100 5.300 5.300 0 2.700-1.500 6.700-10.500 13.200z"/></svg>').join('');
+    [...box.children].forEach((h, i) => h.classList.toggle('on', love * 5 >= i + .98));
   },
   progress(v: number) { const r = $('tray').querySelector<HTMLElement>('[aria-pressed=true] .ring i'); if (r) r.style.width = `${Math.round(v * 100)}%`; },
   mood(v: number, name: string, treats: number) {

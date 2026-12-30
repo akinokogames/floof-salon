@@ -19,6 +19,8 @@ export function step(limit = 90, speed = 900, sloppy = .25, pet = true) {
 }
 export function open() { document.getElementById('nextBtn').click(); run(1.6); document.getElementById('startBtn').click(); run(.1); }
 export function pet(sec) { g.select('pet'); const p = g.pointer; p.on = true; let t = 0; while (t < sec) { p.tx = Math.sin(t * 7) * 110; p.ty = -230; g.update(1 / 60); t += 1 / 60; } p.on = false; g.select(g.todo); }
+/** Strokes one place, given in the dog's world, for some seconds. */
+export function cuddle(sec, x = 0, y = -230) { const p = g.pointer; p.on = true; p.x = p.px = p.tx = x; p.y = p.py = p.ty = y; let t = 0; while (t < sec) { p.tx = x + Math.sin(t * 9) * 45; p.ty = y; g.update(1 / 60); t += 1 / 60; } p.on = false; g.render(); return [g.spot, +g.love.toFixed(2), g.found, g.favorite[1]]; }
 export async function session(speed, sloppy) {
   open(); const log = [];
   while (g.mode === 'work') {
@@ -28,6 +30,7 @@ export async function session(speed, sloppy) {
     else log.push(step(90, speed, sloppy));
     if (log.at(-1)?.sec >= 90) { log.push('STUCK'); break; }
   }
+  if (g.mode === 'cuddle') { cuddle(3); document.getElementById('photoBtn').click(); }
   run(2.2); await wait(30);
   return { name: g.client.name, breed: g.client.breed, total: Math.round(g.seconds), mode: g.mode, marks: [...document.querySelectorAll('#marks li')].map(l => (l.className ? '- ' : '+ ') + l.textContent), coins: document.getElementById('earned').textContent, log };
 }

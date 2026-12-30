@@ -23,6 +23,7 @@ EVERY DOG HAS A MOOD
 • Wiggly dogs never sit still, sleepy dogs snore
 • Shy dogs need a pat before the dryer
 • Give a treat when somebody gets grumpy
+• Cuddle as long as you like and find each dog's favorite spot
 
 MADE FOR SHORT BREAKS
 • One finger is all you need

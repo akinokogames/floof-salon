@@ -8,7 +8,10 @@ import { sound, type Loop } from './audio.ts';
 import { IMG, ownDyes, ownWear, stepHint, ui } from './ui.ts';
 
 type Bit = { x: number; y: number; vx: number; vy: number; g: number; t: number; life: number; w: number; h: number; grow: number; rot: number; vr: number; tex: Tex; tint?: readonly number[]; alpha: number };
-type Mode = 'home' | 'enter' | 'ask' | 'work' | 'reveal' | 'result';
+type Mode = 'home' | 'enter' | 'ask' | 'work' | 'cuddle' | 'reveal' | 'result';
+type Spot = 'nose' | 'ears' | 'chin' | 'head' | 'tail' | 'belly';
+/** Every dog has one favorite place to be petted. */
+const FAVORITES: [Spot, string][] = [['ears', 'ear rubs'], ['chin', 'chin scratches'], ['belly', 'belly rubs'], ['head', 'head pats']];
 const REACH: Record<Brush, number> = { soap: 92, rinse: 100, dry: 98, brush: 84, clip: 62, dye: 66, pet: 95 };
 const SPRITE: Record<Brush, string> = { soap: 'sponge', rinse: 'shower', dry: 'dryer', brush: 'brush', clip: 'clipper', dye: 'spray', pet: 'hand' };
 const LOUD = new Set<string>(['dry', 'clip']);
@@ -27,6 +30,7 @@ export class Game {
   private mood = 72; private treats = 2; private splash = 0; private seconds = 0; private finishing = 0; private check = 0; private progress = 0;
   private shake = 0; private hop = 0; private squint = 0; private petting = 0; private asleep = 0; private calm = 0; private snore = 0; private busy = 0; private dyeOk = false;
   private blink = 2; private look = [0, 0]; private ox = 0; private warned = 0; private flash = 0; private before = ''; private pic = ''; private sparkle = 0; private inEyes = 0; private chew = 0;
+  private love = 0; private spot: Spot = 'head'; private found = false; private booped = 0;
 
   constructor(canvas: HTMLCanvasElement) { this.r = new Renderer(canvas); this.art = paintArt(this.r); }
 
@@ -55,18 +59,20 @@ export class Game {
     const c = this.r.canvas, p = this.pointer;
     const at = (e: PointerEvent) => {
       const s = this.cam.s / this.ratio, b = c.getBoundingClientRect();
-      p.tx = (e.clientX - b.left - b.width / 2) / s + this.cam.x; p.ty = (e.clientY - b.top - b.height * this.cam.fy) / s + this.cam.y - (e.pointerType === 'touch' ? 62 : 0);
+      p.tx = (e.clientX - b.left - b.width / 2) / s + this.cam.x; p.ty = (e.clientY - b.top - b.height * this.cam.fy) / s + this.cam.y - (e.pointerType === 'touch' && this.mode === 'work' ? 62 : 0);
     };
     c.addEventListener('pointerdown', e => {
       if (p.on) return;
-      sound.unlock(); p.touch = e.pointerType === 'touch'; at(e); p.on = true; p.id = e.pointerId; p.x = p.px = p.tx; p.y = p.py = p.ty;
+      sound.unlock(); ui.leave(); p.touch = e.pointerType === 'touch'; at(e); p.on = true; p.id = e.pointerId; p.x = p.px = p.tx; p.y = p.py = p.ty;
+      if (this.mode === 'cuddle') this.boop();
       try { c.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     });
     c.addEventListener('pointermove', e => { if (p.on ? e.pointerId === p.id : e.pointerType === 'mouse') at(e); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) c.addEventListener(n, e => { if (e.pointerId === p.id) { p.on = false; p.id = -1; } });
     ui.on('nextBtn', () => this.next()); ui.on('againBtn', () => this.next()); ui.on('homeBtn', () => { sound.play('click'); this.welcome(); });
     ui.on('startBtn', () => this.start());
-    ui.on('treatBtn', () => this.treat());
+    ui.on('treatBtn', () => this.treat()); ui.on('photoBtn', () => this.photo());
+    ui.on('stayBtn', () => { sound.play('click'); ui.leave(); }); ui.on('leaveBtn', () => { sound.play('click'); ui.leave(); this.welcome(); });
     ui.on('shopBtn', () => { sound.play('click'); ui.shop(() => { void this.pull(save.room); ui.home(); }); ui.show('shop'); });
     ui.on('albumBtn', () => { sound.play('click'); ui.album(); ui.show('album'); });
   }
@@ -74,6 +80,10 @@ export class Game {
   back() {
     if (ui.screen === 'shop' || ui.screen === 'album') { ui.close(); return true; }
     if (this.mode === 'home') return false;
+    if (this.mode === 'cuddle') { ui.toast('Take the photo whenever you are ready'); return true; }
+    if (this.mode === 'reveal') return true;
+    // Stroking near the screen edge can look like a Back swipe, so leaving a dog always takes a tap.
+    if (this.mode === 'work') { ui.leave(this.client.name); return true; }
     this.welcome(); return true;
   }
 
@@ -115,10 +125,11 @@ export class Game {
     else ui.swatches(undefined, [], () => {}, () => {});
   }
   private treat() {
-    if (!this.treats || this.mode !== 'work') return;
+    if (!this.treats || (this.mode !== 'work' && this.mode !== 'cuddle')) return;
     this.treats--; this.mood = Math.min(100, this.mood + 28); this.chew = 1.1; this.wake(); sound.play('munch');
     const [x, y] = this.view.head(this.dog.nose[0], this.dog.nose[1] + 60);
     this.add('treat', x, y - 10, { life: .45, w: 90, h: 82, grow: -1.4 }); for (let i = 0; i < 6; i++) this.heart();
+    if (this.mode === 'cuddle') this.adore(.15);
   }
   private wake() { this.asleep = 0; this.calm = 0; }
 
@@ -127,11 +138,44 @@ export class Game {
     if (s === 'rinse') { this.shake = 1.15; sound.play('shake'); this.wake(); }
     const n = this.todo;
     if (n) this.select(n);
-    else { ui.swatches(undefined, [], () => {}, () => {}); this.tool = 'pet'; ui.tool('pet', this.client.steps, this.done); this.mode = 'reveal'; this.clock = 0; this.wake(); }
+    else { ui.swatches(undefined, [], () => {}, () => {}); this.tool = 'pet'; this.wake();
+      this.mode = 'cuddle'; this.clock = this.love = this.booped = 0; this.found = false; this.hop = 1; sound.bark(this.size(), 1);
+      ui.leave(); ui.cuddle(true); ui.mood(this.mood, this.client.name, this.treats); ui.toast(`All done! Cuddle ${this.client.name} as long as you like`, 4200);
+    }
+  }
+  /** The player decides when cuddle time is over. */
+  private photo() { if (this.mode !== 'cuddle') return; sound.play('click'); this.pointer.on = false; this.mode = 'reveal'; this.clock = 0; document.getElementById('work')!.hidden = true; }
+  private get favorite() { return FAVORITES[this.client.seed % FAVORITES.length]; }
+  /** Which part of the dog is under the hand. */
+  private touched(x: number, y: number): Spot {
+    const { dog } = this, [nx, ny, nr] = dog.nose, near = (g: G, px: number, py: number, r: number) => { const [a, b] = dog.world(g, px, py); return Math.hypot(a - x, b - y) < r; };
+    if (near(G.head, nx, ny, nr * 1.1)) return 'nose';
+    for (const p of dog.parts) if ((p.zone === 'ears' || p.zone === 'tail') && near(p.g as G, p.x, p.y, Math.max(p.rx, p.ry) * (p.zone === 'ears' ? .95 : 1.3))) return p.zone;
+    if (near(G.head, nx, ny + 88, 62)) return 'chin';
+    return near(G.head, 0, dog.eyes[0][1], 190) ? 'head' : 'belly';
+  }
+  private boop() {
+    const { pointer: p, client: c } = this;
+    if (this.clock < this.booped || this.touched(p.x, p.y) !== 'nose') return;
+    this.booped = this.clock + 1; this.squint = .4; this.hop = Math.max(this.hop, .7); sound.play('pluck'); sound.bark(this.size());
+    for (let i = 0; i < 7; i++) this.add('star', p.x, p.y, { vx: rand(-260, 260), vy: rand(-260, 120), life: .6, w: rand(20, 44), vr: 3, tint: [1, .86, .4] });
+    ui.toast(`Boop! ${c.name} liked that`, 1500); this.adore(.08);
+  }
+  /** Fills the hearts. A full row makes the dog go wild with joy, once. */
+  private adore(v: number) {
+    const was = this.love; this.love = Math.min(1, was + v); ui.cuddle(true, this.love);
+    if (Math.floor(this.love * 5 + .02) > Math.floor(was * 5 + .02)) sound.play('star');
+    if (was < 1 && this.love >= 1) { this.hop = 2.4; sound.bark(this.size(), 3); sound.play('done'); for (let i = 0; i < 36; i++) this.heart(rand(-330, 330), rand(-330, 300)); ui.toast(`${this.client.name} loves you!`, 3000); }
+  }
+  private cuddle(b: number, dt: number) {
+    const p = this.pointer, at = this.touched(p.x, p.y), [want, words] = this.favorite, best = at === want;
+    this.spot = at; this.adore(b * dt * (best ? .13 : .05));
+    if (best && !this.found) { this.found = true; ui.toast(`${this.client.name} loves ${words}!`, 2600); sound.bark(this.size()); }
+    if (best && Math.random() < dt * 7) this.heart(p.x + rand(-50, 50), p.y);
   }
   private finale() {
     const { client: c } = this, dyeMatch = c.dye ? this.dog.colored(c.dye.zone, c.dye.color) : 0;
-    const g = grade(c, { mood: this.mood, slip: this.dog.slip, splash: this.splash, seconds: this.seconds, dyeMatch, worn: this.wearing });
+    const g = grade(c, { mood: this.mood, slip: this.dog.slip, splash: this.splash, seconds: this.seconds, dyeMatch, worn: this.wearing, cuddled: this.love >= 1 });
     const after = this.snap(this.dog, this.view, this.wearing);
     save.dogs++; save.stars += g.stars; save.coins += g.coins;
     save.photos.unshift({ name: c.name, img: after, stars: g.stars }); save.photos.length = Math.min(12, save.photos.length);
@@ -180,7 +224,7 @@ export class Game {
       if (this.ox < 12) { this.ox = 0; this.mode = 'ask'; ui.show('ask'); sound.bark(this.size(), 2); }
     }
     let effort = 0, tool: Loop | undefined;
-    const working = this.mode === 'work' || this.mode === 'home' || this.mode === 'ask', step = this.tool;
+    const working = this.mode === 'work' || this.mode === 'home' || this.mode === 'ask' || this.mode === 'cuddle', step = this.tool;
     const brush: Brush = this.mode !== 'work' || step === 'wear' ? 'pet' : step;
     p.x += (p.tx - p.x) * Math.min(1, dt * 26); p.y += (p.ty - p.y) * Math.min(1, dt * 26);
     if (this.mode === 'work') { this.seconds += dt; this.mood = Math.max(0, this.mood - .35 * dt); }
@@ -204,6 +248,10 @@ export class Game {
     p.px = p.x; p.py = p.y;
     sound.tool(tool, effort);
     if (this.mode === 'work') this.advance(dt);
+    if (this.mode === 'cuddle') {
+      ui.mood(this.mood, c.name, this.treats);
+      if (!this.found && this.clock > 12 && this.clock - dt <= 12) ui.toast(`Find ${c.name}'s favorite spot: ears, chin, head or belly?`, 4000);
+    }
     if (this.mode === 'reveal') {
       this.mood = Math.max(this.mood, this.mood);
       if (this.clock < dt * 1.5) { sound.play('done'); sound.bark(this.size(), 2); this.hop = 1.6; this.confetti(); }
@@ -257,7 +305,7 @@ export class Game {
   private react(b: Brush, hits: number, bad: number, effort: number, dt: number) {
     const { dog, pointer: p, client: c } = this;
     if (hits < 20) return;
-    if (b === 'pet') { if (effort > .08) { this.petting = 1; this.mood = Math.min(100, this.mood + 13 * dt); if (Math.random() < dt * 5) this.heart(p.x, p.y); } return; }
+    if (b === 'pet') { if (effort > .08) { this.petting = 1; this.mood = Math.min(100, this.mood + 13 * dt); if (Math.random() < dt * 5) this.heart(p.x, p.y); if (this.mode === 'cuddle') this.cuddle(effort, dt); } return; }
     if (this.mode !== 'work') return;
     if (b === 'soap' || b === 'rinse' || b === 'dye') for (const [x, y] of dog.eyes) {
       const [ex, ey] = dog.world(G.head, x, y);
@@ -287,6 +335,13 @@ export class Game {
     this.look[0] += (tx - this.look[0]) * k; this.look[1] += (ty - this.look[1]) * k;
     let tilt = Math.sin(t * .7) * .025 + this.petting * this.look[0] * .1 + this.asleep * (.1 + Math.sin(t * 1.1) * .015), hx = Math.sin(t * .5) * 5, hy = this.asleep * 20 + Math.sin(t * 2.1) * 2;
     let earL = Math.sin(t * 1.7) * .03, earR = -earL, lean = 0;
+    if (this.mode === 'cuddle' && this.petting > 0) {
+      // Leans into the hand, flicks the ears and kicks along when the belly is rubbed.
+      const q = this.petting, side = this.look[0];
+      hx += side * 22 * q; hy += (this.spot === 'chin' ? -12 : this.spot === 'head' ? 9 : 0) * q;
+      if (this.spot === 'ears') { tilt += side * .1 * q; if (side < 0) earL += Math.sin(t * 11) * .13 * q; else earR += Math.sin(t * 11) * .13 * q; }
+      if (this.spot === 'belly') { lean += Math.sin(t * 24) * .012 * q; tilt += Math.sin(t * 3) * .07 * q; }
+    }
     if (wig) { tilt += Math.sin(t * 1.15) * .13; hx += Math.sin(t * 1.15 + .4) * 34; lean += Math.sin(t * .8) * .035; }
     if (this.shake > 0) {
       const a = Math.min(1, this.shake * 3) * Math.min(1, (1.15 - this.shake) * 8), q = Math.sin(t * 40);
@@ -295,7 +350,7 @@ export class Game {
       if (this.bits.length < 400) for (let i = 0; i < 5; i++) { const g = rand(0, 6.28), r = rand(110, 230); this.add('drop', Math.cos(g) * r, Math.sin(g) * r * 1.2 + 40, { vx: Math.cos(g) * rand(300, 800), vy: Math.sin(g) * rand(300, 700) - 200, g: 900, life: .8, w: rand(9, 20), h: rand(14, 30), rot: g + 1.57 }); }
     }
     if (this.mood < 35) { earL -= .16; earR += .16; hy += 10; }
-    const wag = Math.sin(t * (4 + m * 9)) * (.04 + m * .17) * (this.asleep ? .1 : 1), oy = -Math.abs(Math.sin(this.hop * 6.5)) * 60 * Math.min(1, this.hop * 1.6);
+    const wag = Math.sin(t * (4 + m * 9)) * (.04 + m * .17 + (this.mode === 'cuddle' ? this.petting * .1 : 0)) * (this.asleep ? .1 : 1), oy = -Math.abs(Math.sin(this.hop * 6.5)) * 60 * Math.min(1, this.hop * 1.6);
     dog.setPose({ breathe: .009 + Math.sin(t * (this.asleep ? 1.3 : 2.4)) * .009, tilt, hx, hy, wag, earL, earR, lean, ox: this.ox, oy });
     this.blink -= dt; if (this.blink < -.14) this.blink = rand(1.6, 4.5);
   }
@@ -338,7 +393,7 @@ export class Game {
     const { r, cam, pointer: p } = this, c = r.canvas, cw = c.clientWidth || innerWidth, ch = c.clientHeight || innerHeight, W = Math.max(1, Math.round(cw * this.ratio)), H = Math.max(1, Math.round(ch * this.ratio));
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     // Leave room for the buttons: tray below while working, the card on the ask screen.
-    const wide = cw > ch * 1.15, ask = this.mode === 'ask' || this.mode === 'enter', low = ch < 560, side = wide && low, top = side ? 12 : this.mode === 'home' ? (wide ? 20 : 150) : 96, bottom = side ? 10 : this.mode === 'home' ? (wide ? 120 : 165) : ask ? (wide ? 10 : 390) : this.mode === 'work' ? (this.tool === 'dye' || this.tool === 'wear' ? 205 : 140) : 60;
+    const wide = cw > ch * 1.15, ask = this.mode === 'ask' || this.mode === 'enter', low = ch < 560, side = wide && low, top = side ? 12 : this.mode === 'home' ? (wide ? 20 : 150) : 96, bottom = side ? 10 : this.mode === 'home' ? (wide ? 120 : 165) : ask ? (wide ? 10 : 390) : this.mode === 'work' ? (this.tool === 'dye' || this.tool === 'wear' ? 205 : 140) : this.mode === 'cuddle' ? 160 : 60;
     const s = Math.min((ch - top - bottom) / 900, cw / 740), goal = { s: Math.max(.12, s) * this.ratio, fy: (top + (ch - top - bottom) / 2) / ch, x: ask && wide ? 900 * .28 : 0, y: 15 };
     const k = this.time < .1 ? 1 : .12;
     cam.s += (goal.s - cam.s) * k; cam.fy += (goal.fy - cam.fy) * k; cam.x += (goal.x - cam.x) * k; cam.y += (goal.y - cam.y) * k;
@@ -346,7 +401,7 @@ export class Game {
     this.room();
     this.view.draw(this.face(), this.wearing, this.time);
     for (const b of this.bits) { const q = b.t / b.life, g = 1 + b.grow * q; r.sprite(b.tex, b.x, b.y, b.w * g, b.h * g, { rot: b.rot, tint: b.tint, alpha: b.alpha * Math.min(1, (1 - q) * 3) }); }
-    if (this.mode === 'work' && this.tool !== 'wear' || (p.on && (this.mode === 'home' || this.mode === 'ask'))) {
+    if (this.mode === 'work' && this.tool !== 'wear' || this.mode === 'cuddle' || (p.on && (this.mode === 'home' || this.mode === 'ask'))) {
       const b: Brush = this.mode === 'work' ? this.tool as Brush : 'pet', t = this.pics[SPRITE[b]], w = b === 'pet' ? 170 : 225, h = w * t.h / t.w, j = this.busy && (b === 'clip' || b === 'dry') ? Math.sin(this.time * 90) * 2.5 : 0;
       if (p.on || !p.touch) {
         const off = b === 'soap' ? 0 : b === 'pet' ? .2 : .36, rub = b === 'soap' && p.on ? Math.sin(this.time * 14) * .08 : 0;
